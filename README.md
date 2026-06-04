@@ -1,120 +1,82 @@
-# AI Interview Dashboard (Fullstack)
-
-## What I created
-
-* **Frontend:** React + Vite + Tailwind (in `frontend/`)
-
-  * Candidate interface supports **video recording with single-answer enforcement**, live preview, and optional resume upload for role-specific questions.
-  * Recruiter dashboard allows **interview creation, candidate list, rubric editing**, and reviewing **AI-generated summaries and evaluations**.
-  * Rubrics are stored in **browser localStorage**, can be extended to backend or Sanity/GROQ.
-* **Backend:** FastAPI (in `backend/`)
-
-  * Stores data in local JSON files (mocked GROQ-style storage)
-  * Handles candidate uploads, converts videos to audio, transcribes answers using **Whisper or AssemblyAI**, and generates **LLM-based skill evaluation**.
-  * Supports **AI-generated role-specific introductions** and **dynamic question generation** based on role description and resume.
-* **Interview flow:**
-
-  * Candidates see **one question at a time**, record and submit answers sequentially.
-  * Recruiters can **upload resumes**, create interviews, and view structured **AI-based skill evaluations** and summaries.
+<p align="center">
+  <h1 align="center">🎥 AI Interview Dashboard</h1>
+  <p align="center"><strong>Full-stack async video interviews with AI transcription and evaluation</strong></p>
+  <p align="center">React · FastAPI · Whisper · Groq</p>
+</p>
 
 ---
 
-## How to run (production-like on your machine)
+## Problem statement
 
-### 1. Backend
+Technical hiring at scale needs **structured async interviews**: one question at a time, recorded answers, automatic transcription, and recruiter-ready summaries. This project delivers a production-shaped full-stack flow from candidate recording to recruiter review.
 
-1. Create a Python virtual environment and install dependencies:
+## Features
 
-   ```bash
-   python -m venv .venv
-   source .venv/bin/activate
-   pip install -r backend/requirements.txt
-   ```
-2. Run backend:
+- **Candidate flow**: sequential questions, browser video recording, optional resume upload
+- **Recruiter dashboard**: create interviews, edit rubrics, review AI summaries
+- **Backend**: FastAPI with JSON persistence, ffmpeg audio conversion, Whisper/OpenAI STT
+- **Frontend**: React + Vite + Tailwind with API proxy
+- **Health checks** and CI for backend + frontend build
 
-   ```bash
-   uvicorn backend.main:app --reload --port 8000
-   ```
-3. Backend endpoints will be served on [http://localhost:8000](http://localhost:8000)
+## Architecture
 
-### 2. Frontend
+```mermaid
+flowchart LR
+    C[Candidate Browser] --> F[React Frontend]
+    F --> B[FastAPI Backend]
+    B --> V[Video Storage]
+    B --> A[ffmpeg → WAV]
+    A --> STT[Whisper / OpenAI]
+    STT --> DB[JSON DB]
+    R[Recruiter Dashboard] --> F
+    R --> DB
+```
 
-1. Install Node dependencies:
+## Installation
 
-   ```bash
-   cd frontend
-   npm install
-   npm run dev
-   ```
-2. By default, Vite serves on [http://localhost:5173](http://localhost:5173) (or 3000)
-
-   * Frontend expects backend endpoints under `/api/*`.
-   * Use the **Vite proxy** in `vite.config.js` or a reverse proxy to connect frontend to backend.
-
-### 3. Notes
-
-* Replace AssemblyAI or other integrations in candidate component and backend upload handling as needed.
-* Rubrics are stored in **browser localStorage** but can be migrated to backend storage or Sanity with GROQ credentials.
-* Candidate flow enforces **single-answer per question** and sequential question submission.
-* AI-powered features include **role-specific intro, dynamic questions, transcripts, summaries, and LLM-based evaluation**.
-
----
-
-## AssemblyAI integration
-
-For server-side transcription using AssemblyAI, set your API key as an environment variable:
+### Backend
 
 ```bash
-export ASSEMBLYAI_API_KEY=your_key_here
+python -m venv .venv && source .venv/bin/activate
+pip install -r backend/requirements.txt
+cp .env.example .env
+uvicorn backend.main:app --reload --port 8000
 ```
 
-* Backend will automatically upload submitted video/audio files to AssemblyAI.
-* Transcripts will be updated in `backend/data/interviews.json` under the relevant interview object once ready.
+### Frontend
 
----
-
-## Vite Proxy
-
-The project includes `vite.config.js` configured to proxy `/api` to `http://localhost:8000`.
-
-* Frontend dev server runs on port 3000.
-* This setup allows **frontend API calls to work seamlessly during local development**.
-
----
-
-## Environment Variables (.env)
-
-Create a `.env` file at the project root or set the following environment variables:
-
-```
-GROQ_API_KEY=...
-SANITY_PROJECT_ID=your_project_id
-SANITY_DATASET=production
-ASSEMBLYAI_API_KEY=...
+```bash
+cd frontend && npm install && npm run dev
 ```
 
----
+## Quickstart
 
-## Key Features Recap
+1. Recruiter creates a candidate → receives token/link
+2. Candidate opens link → records answers per question
+3. Backend transcribes audio → stores in `backend/db.json`
+4. Recruiter reviews results at `/api/results`
 
-* **AI-powered role-specific introduction** for candidates.
-* **Dynamic interview question generation** based on role description and optional candidate resume.
-* **Sequential question flow**: candidates see one question at a time.
-* **Browser-based video recording** with live preview.
-* **Resume upload** for context-aware question generation.
-* **AI transcription** using Whisper or AssemblyAI.
-* **LLM-based summary and skill evaluation** for recruiters.
-* **Recruiter dashboard** with rubrics, candidate list, interview links, and evaluation reports.
-* **Modular and extensible architecture** ready for cloud storage, databases, and advanced AI features.
+## Environment variables
 
----
+```env
+GROQ_API_KEY=
+OPENAI_API_KEY=
+ASSEMBLYAI_API_KEY=
+```
 
-## Quick Start Example
+## Testing
 
-1. Candidate receives interview link.
-2. System shows a **role-specific introduction**.
-3. Candidate optionally uploads resume.
-4. Candidate sees first question, records answer, submits.
-5. Next question appears, repeats until all questions are answered.
-6. Backend generates **transcripts, AI-based skill evaluation**, and stores results.
-7. Recruiter reviews structured reports and decides next steps.
+```bash
+pytest tests/ -v
+```
+
+## Roadmap
+
+- [ ] PostgreSQL + S3 media storage
+- [ ] Groq LLM rubric scoring in backend
+- [ ] Sanity CMS for rubrics
+- [ ] Docker Compose one-command deploy
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). MIT [LICENSE](LICENSE).
