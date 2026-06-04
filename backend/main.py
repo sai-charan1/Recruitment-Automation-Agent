@@ -100,7 +100,6 @@ def transcribe_audio_verbose(path: Path):
             except Exception as e:
                 logger.error("OpenAI transcription exception: %s", e)
                 logger.error(traceback.format_exc())
-                err = f"OpenAI transcription failed: {type(e).__name__}: {e}"
                 # fall through to local whisper attempt
     except Exception as e:
         logger.error("Error checking OPENAI availability: %s", e)
