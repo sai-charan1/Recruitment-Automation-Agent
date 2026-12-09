@@ -35,6 +35,13 @@ DB_FILE = APP_DIR / "db.json"
 for d in (UPLOAD_DIR, VIDEO_DIR, AUDIO_DIR):
     d.mkdir(parents=True, exist_ok=True)
 
+try:  # package import (uvicorn backend.main:app) or flat import (cd backend)
+    from .scoring import DEFAULT_RUBRIC, score_text
+except ImportError:
+    from scoring import DEFAULT_RUBRIC, score_text
+
+FRONTEND_URL = os.environ.get("FRONTEND_URL", "http://localhost:5173")
+
 app = FastAPI(title="Interview Backend")
 app.add_middleware(
     CORSMiddleware,
@@ -201,6 +208,24 @@ async def receive_answer(file: UploadFile = File(...), token: str = Form(...), q
     return JSONResponse({"transcript": transcript, "media_url": rec["media_url"], "transcription_error": transcription_error})
 
 
+@app.post("/answer-text")
+@app.post("/api/answer-text")
+async def receive_text_answer(payload: Request):
+    """Typed answer, for candidates without a working camera or mic."""
+    body = await payload.json()
+    token, question, text = body.get("token"), body.get("question", ""), (body.get("text") or "").strip()
+    db = load_db()
+    if token not in db.get("candidates", {}):
+        raise HTTPException(status_code=404, detail="Candidate token not found")
+    if not text:
+        raise HTTPException(status_code=400, detail="Answer text is empty")
+    db.setdefault("answers", {}).setdefault(token, []).append(
+        {"q_text": question, "transcript": text, "media_url": None, "transcription_error": None, "source": "typed"}
+    )
+    save_db(db)
+    return {"transcript": text}
+
+
 @app.get("/media/video/{fn}")
 def serve_video(fn: str):
     path = VIDEO_DIR / fn
@@ -216,16 +241,22 @@ def results():
     out = []
     for token, cand in db.get("candidates", {}).items():
         answers = db.get("answers", {}).get(token, [])
-        total_score = None
+        criteria = db.get("rubrics", {}).get(token) or DEFAULT_RUBRIC
+        scored = []
+        for a in answers:
+            r = score_text(a.get("transcript", ""), criteria)
+            scored.append({**a, "score": r["total"], "matched": sorted({m for c in r["criteria"] for m in c["matched"]})})
+        overall = score_text(" ".join(a.get("transcript", "") for a in answers), criteria)
         out.append(
             {
                 "token": token,
                 "name": cand.get("name"),
                 "role": cand.get("role"),
                 "email": cand.get("email", ""),
-                "answers": answers,
-                "total_score": total_score,
-                "interview_link": f"http://localhost:5173/candidate/{token}",
+                "answers": scored,
+                "total_score": overall["total"],
+                "criteria": overall["criteria"],
+                "interview_link": f"{FRONTEND_URL}/candidate/{token}",
             }
         )
     return {"candidates": out}
@@ -233,12 +264,14 @@ def results():
 
 # --- rubric endpoints used by frontend ---
 @app.get("/rubric/{token}")
+@app.get("/api/rubric/{token}")
 async def get_rubric(token: str):
     db = load_db()
-    return {"criteria": db.get("rubrics", {}).get(token, [])}
+    return {"criteria": db.get("rubrics", {}).get(token) or DEFAULT_RUBRIC}
 
 
 @app.post("/rubric")
+@app.post("/api/rubric")
 async def save_rubric(payload: Request):
     body = await payload.json()
     token = body.get("token")

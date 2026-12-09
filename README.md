@@ -49,6 +49,14 @@ uvicorn backend.main:app --reload --port 8000
 cd frontend && npm install && npm run dev
 ```
 
+## Scoring and typed answers
+
+- Each candidate has a rubric: criteria with keywords and weights (a sensible default is used until you edit it). Results show per-criterion coverage, which keywords matched, and a 0-100 total.
+- Scores are keyword coverage. They show which terms an answer mentioned, not how good it was. Treat them as a screening aid.
+- Candidates without a camera or microphone can type answers instead. Recorded answers need a speech-to-text backend (see above).
+- `python e2e/run_flow.py` drives the whole flow in a real browser (create candidate, answer, edit rubric, view results). Start the API on :8000 and Vite on :5173 first.
+- Set `FRONTEND_URL` if the frontend is not on `http://localhost:5173`.
+
 ### Speech to text
 
 Transcription needs one backend. Without it the interview still records, and the UI shows why no transcript came back.

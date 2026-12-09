@@ -7,6 +7,7 @@ export default function RecruiterDashboard() {
   const [resume, setResume] = useState(null);
   const [numQuestions, setNumQuestions] = useState(5);
   const [candidates, setCandidates] = useState([]);
+  const [created, setCreated] = useState("");
 
   // Fetch candidates from backend
   useEffect(() => {
@@ -33,7 +34,9 @@ export default function RecruiterDashboard() {
       body: fd,
     });
     const data = await res.json();
-    alert("Candidate created with token " + data.token);
+    setCreated(`${window.location.origin}/candidate/${data.token}`);
+    setName("");
+    setRole("");
 
     // Refresh list
     fetch(`${API_BASE}/candidates`)
@@ -88,6 +91,11 @@ export default function RecruiterDashboard() {
         >
           Create Candidate
         </button>
+        {created && (
+          <p className="mt-3 text-sm text-green-700" data-testid="created-link">
+            Candidate created. Interview link: <a className="underline" href={created}>{created}</a>
+          </p>
+        )}
       </div>
 
       {/* Candidate List */}
