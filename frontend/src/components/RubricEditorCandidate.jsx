@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
+import { API_BASE } from "../api";
 
 export default function RubricEditorCandidate() {
   const [params] = useSearchParams();
@@ -8,7 +9,7 @@ export default function RubricEditorCandidate() {
 
   useEffect(() => {
     if (token) {
-      fetch(`http://localhost:8000/rubric/${token}`)
+      fetch(`${API_BASE}/rubric/${token}`)
         .then((res) => res.json())
         .then((data) => setCriteria(data.criteria || []));
     }
@@ -18,7 +19,7 @@ export default function RubricEditorCandidate() {
     setCriteria([...criteria, { text: "", weight: 1 }]);
 
   const saveRubric = async () => {
-    await fetch("http://localhost:8000/rubric", {
+    await fetch(`${API_BASE}/rubric`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ token, criteria }),

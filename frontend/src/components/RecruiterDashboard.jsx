@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { API_BASE } from "../api";
 
 export default function RecruiterDashboard() {
   const [name, setName] = useState("");
@@ -9,7 +10,7 @@ export default function RecruiterDashboard() {
 
   // Fetch candidates from backend
   useEffect(() => {
-    fetch("http://localhost:8000/candidates")
+    fetch(`${API_BASE}/candidates`)
       .then((res) => res.json())
       .then((data) => {
         const arr = Object.entries(data).map(([token, cand]) => ({
@@ -27,7 +28,7 @@ export default function RecruiterDashboard() {
     fd.append("limit", numQuestions);
     if (resume) fd.append("resume", resume);
 
-    const res = await fetch("http://localhost:8000/candidates", {
+    const res = await fetch(`${API_BASE}/candidates`, {
       method: "POST",
       body: fd,
     });
@@ -35,7 +36,7 @@ export default function RecruiterDashboard() {
     alert("Candidate created with token " + data.token);
 
     // Refresh list
-    fetch("http://localhost:8000/candidates")
+    fetch(`${API_BASE}/candidates`)
       .then((res) => res.json())
       .then((data) => {
         const arr = Object.entries(data).map(([token, cand]) => ({

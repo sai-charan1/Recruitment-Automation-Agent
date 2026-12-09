@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useRef } from "react";
 import { useParams } from "react-router-dom";
+import { API_BASE } from "../api";
 
 export default function CandidateInterview() {
   const { token } = useParams();
-  const BASE = "http://localhost:8000";
+  const BASE = API_BASE;
   const [questions, setQuestions] = useState([]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [recording, setRecording] = useState(false);
@@ -117,7 +118,10 @@ export default function CandidateInterview() {
         return;
       }
       const data = await res.json();
-      setTranscript(data.transcript || "No transcript returned");
+      setTranscript(
+        data.transcript ||
+          (data.transcription_error ? `(no transcript: ${data.transcription_error})` : "No transcript returned")
+      );
       setMediaUrlOnServer(data.media_url || null);
       chunksRef.current = [];
     } catch (err) {
