@@ -1,19 +1,19 @@
 <p align="center">
   <h1 align="center">🎥 AI Interview Dashboard</h1>
   <p align="center"><strong>Full-stack async video interviews with AI transcription and evaluation</strong></p>
-  <p align="center">React · FastAPI · Whisper · Groq</p>
+  <p align="center">React · FastAPI · Whisper</p>
 </p>
 
 ---
 
 ## Problem statement
 
-Technical hiring at scale needs **structured async interviews**: one question at a time, recorded answers, automatic transcription, and recruiter-ready summaries. This project delivers a production-shaped full-stack flow from candidate recording to recruiter review.
+Technical hiring at scale needs **structured async interviews**: one question at a time, recorded answers, automatic transcription, and recruiter review. This project covers the full flow from candidate recording to recruiter review.
 
 ## Features
 
 - **Candidate flow**: sequential questions, browser video recording, optional resume upload
-- **Recruiter dashboard**: create interviews, edit rubrics, review AI summaries
+- **Recruiter dashboard**: create interviews, edit rubrics, review answers and transcripts
 - **Backend**: FastAPI with JSON persistence, ffmpeg audio conversion, Whisper/OpenAI STT
 - **Frontend**: React + Vite + Tailwind with API proxy
 - **Health checks** and CI for backend + frontend build
