@@ -83,27 +83,20 @@ def transcribe_audio_verbose(path: Path):
     Try OpenAI first (if api key set and package installed). If that fails, try local whisper.
     Returns: (transcript, transcription_error_or_None)
     """
-    # 1) OpenAI path
-    try:
-        key = os.environ.get("OPENAI_API_KEY")
-        if key and openai is not None:
-            try:
-                openai.api_key = key
-                with open(path, "rb") as fh:
-                    # prefer modern API: Audio.transcribe
-                    resp = openai.Audio.transcribe("whisper-1", fh)
-                    if isinstance(resp, dict):
-                        text = resp.get("text", "")
-                    else:
-                        text = getattr(resp, "text", "") or ""
-                    return text.strip(), None
-            except Exception as e:
-                logger.error("OpenAI transcription exception: %s", e)
-                logger.error(traceback.format_exc())
-                # fall through to local whisper attempt
-    except Exception as e:
-        logger.error("Error checking OPENAI availability: %s", e)
-        logger.error(traceback.format_exc())
+    # 1) OpenAI path (openai>=1.0 client)
+    openai_error = None
+    key = os.environ.get("OPENAI_API_KEY")
+    if key and openai is not None:
+        try:
+            client = openai.OpenAI(api_key=key)
+            with open(path, "rb") as fh:
+                resp = client.audio.transcriptions.create(model="whisper-1", file=fh)
+            return (getattr(resp, "text", "") or "").strip(), None
+        except Exception as e:
+            openai_error = f"OpenAI transcription failed: {type(e).__name__}: {e}"
+            logger.error(openai_error)
+            logger.error(traceback.format_exc())
+            # fall through to local whisper attempt
 
     # 2) Local whisper
     if whisper is not None:
@@ -117,7 +110,9 @@ def transcribe_audio_verbose(path: Path):
             return "", f"Local whisper failed: {type(e).__name__}: {e}"
 
     # 3) nothing available
-    return "", "No transcription backend available. Set OPENAI_API_KEY and install 'openai' or install 'whisper'."
+    if openai_error:
+        return "", openai_error
+    return "", "No transcription backend available. Set OPENAI_API_KEY and install 'openai', or install 'openai-whisper'."
 
 
 # --- endpoints ---

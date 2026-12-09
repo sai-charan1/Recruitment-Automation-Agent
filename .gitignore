@@ -40,3 +40,7 @@ Thumbs.db
 # Others
 # =========================
 *.env
+
+# Local state
+backend/db.json
+backend/uploads/

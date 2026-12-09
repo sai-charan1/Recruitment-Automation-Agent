@@ -49,11 +49,22 @@ uvicorn backend.main:app --reload --port 8000
 cd frontend && npm install && npm run dev
 ```
 
+### Speech to text
+
+Transcription needs one backend. Without it the interview still records, and the UI shows why no transcript came back.
+
+```bash
+pip install -r backend/requirements-stt.txt   # hosted Whisper via the openai package
+export OPENAI_API_KEY=...                      # or install openai-whisper for local transcription
+```
+
+The frontend calls `http://localhost:8000` by default. Set `VITE_API_URL` to point it elsewhere.
+
 ## Quickstart
 
 1. Recruiter creates a candidate → receives token/link
 2. Candidate opens link → records answers per question
-3. Backend transcribes audio → stores in `backend/db.json`
+3. Backend transcribes audio → stores in `backend/db.json` (created on first run, not tracked by git)
 4. Recruiter reviews results at `/api/results`
 
 ## Environment variables
