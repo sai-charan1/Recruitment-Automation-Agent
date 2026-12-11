@@ -81,6 +81,11 @@ with sync_playwright() as p:
     # question 3: real recording with the fake camera
     cand.wait_for_selector("text=Question 3 of 3")
     cand.wait_for_selector("button:has-text('Start Recording'):not([disabled])")
+    # regression: the camera preview must still be live on later questions, not just the first
+    try:
+        cand.wait_for_function("(()=>{const v=document.querySelector('video');return !!v&&v.videoWidth>0})()", timeout=5000)
+    except Exception:
+        problems.append("camera preview is blank on question 3")
     cand.click("button:has-text('Start Recording')")
     cand.wait_for_selector("text=REC")
     cand.wait_for_timeout(2500)

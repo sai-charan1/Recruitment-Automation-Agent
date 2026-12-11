@@ -43,6 +43,11 @@ export default function Interview() {
     return () => { cancelled = true; streamRef.current?.getTracks().forEach((t) => t.stop()) }
   }, [])
 
+  // The question card is re-created for every question, so re-attach the live camera stream to the new <video>.
+  useEffect(() => {
+    if (videoRef.current && streamRef.current) videoRef.current.srcObject = streamRef.current
+  }, [index, camReady, info])
+
   if (loadError) return <Shell><div className="card p-8 text-center"><VideoOff className="mx-auto mb-3 h-8 w-8 text-slate-400" /><p>{loadError}</p></div></Shell>
   if (!info) return <Shell><div className="grid place-items-center py-24"><Spinner className="h-6 w-6 text-brand-600" /></div></Shell>
   if (done) {
