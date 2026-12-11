@@ -1,100 +1,75 @@
-<p align="center">
-  <h1 align="center">🎥 AI Interview Dashboard</h1>
-  <p align="center"><strong>Full-stack async video interviews with AI transcription and evaluation</strong></p>
-  <p align="center">React · FastAPI · Whisper</p>
-</p>
+# Async Interviews
 
----
+Send a candidate a private link. They answer one question at a time by video (or by typing). The server converts the audio, transcribes it, and scores each transcript against a rubric you can edit. Recruiters review everything on one page.
 
-## Problem statement
+React + Vite + Tailwind frontend, FastAPI + SQLite backend, ffmpeg for audio, Whisper (hosted or local) for speech to text.
 
-Technical hiring at scale needs **structured async interviews**: one question at a time, recorded answers, automatic transcription, and recruiter review. This project covers the full flow from candidate recording to recruiter review.
+| Recruiter results | Candidate view |
+|---|---|
+| ![Results](docs/results.png) | ![Interview](docs/interview.png) |
 
-## Features
+## Run it
 
-- **Candidate flow**: sequential questions, browser video recording, optional resume upload
-- **Recruiter dashboard**: create interviews, edit rubrics, review answers and transcripts
-- **Backend**: FastAPI with JSON persistence, ffmpeg audio conversion, Whisper/OpenAI STT
-- **Frontend**: React + Vite + Tailwind with API proxy
-- **Health checks** and CI for backend + frontend build
+```bash
+pip install -r backend/requirements.txt
+cd frontend && npm ci && npm run build && cd ..
+export RECRUITER_TOKEN=choose-a-long-random-string
+uvicorn backend.main:app --port 8000        # open http://localhost:8000
+```
+
+ffmpeg must be on the PATH. Or with Docker: `RECRUITER_TOKEN=... docker compose up --build`.
+
+| Variable | Purpose |
+|---|---|
+| `RECRUITER_TOKEN` | Bearer token for every recruiter endpoint. **If unset, the recruiter side is open. Use that for local development only.** |
+| `FRONTEND_URL` | Base URL used in interview links (default `http://localhost:5173`; set it to the public URL when deployed) |
+| `CORS_ORIGINS` | Comma-separated allowed origins (default: `FRONTEND_URL`) |
+| `INTERVIEW_DB` / `INTERVIEW_DATA` | SQLite file and upload folder (defaults under `backend/`) |
+| `OPENAI_API_KEY` | Hosted Whisper transcription (`pip install -r backend/requirements-stt.txt`) |
+
+Development: run `uvicorn backend.main:app --reload` and `npm run dev` in `frontend/` (the dev server proxies `/api`).
+
+## What it does
+
+- **Candidate link** shows only that candidate's questions. It cannot list or read anyone else.
+- **Video or typed answers.** If the camera or microphone is blocked, the page falls back to typing.
+- **Re-recording** a question replaces the earlier answer in results (the latest answer counts).
+- **Rubrics** per candidate: criteria with keywords and weights. Results show coverage per criterion, which keywords matched, and a 0 to 100 total.
+- **Recruiter sign-in**, uploads limited (video 200 MB, resume 5 MB, typed answer 5,000 characters), file names sanitised, media links need the token.
+
+## How scoring works, and what it is not
+
+A criterion's coverage is the share of its keywords that appear in the transcript (light stemming, no synonyms). The total is the weighted average. It is a screening aid that shows exactly which terms were and were not mentioned. It does not judge answer quality, and a strong answer that uses different words scores low. Read the transcripts before deciding anything about a person. There is no LLM scoring in this version.
 
 ## Architecture
 
-```mermaid
-flowchart LR
-    C[Candidate Browser] --> F[React Frontend]
-    F --> B[FastAPI Backend]
-    B --> V[Video Storage]
-    B --> A[ffmpeg → WAV]
-    A --> STT[Whisper / OpenAI]
-    STT --> DB[JSON DB]
-    R[Recruiter Dashboard] --> F
-    R --> DB
+```
+Candidate browser -- MediaRecorder (webm) --> POST /api/answer
+   --> ffmpeg to 16 kHz mono wav --> OpenAI Whisper, else local whisper, else "no transcript" (reason shown)
+   --> SQLite (candidates, answers, rubrics); media on disk
+Recruiter browser --(bearer token)--> /api/candidates, /api/results, /api/rubric, /api/media
 ```
 
-## Installation
+Code: `backend/main.py` (API, auth, transcription), `backend/db.py` (SQLite), `backend/scoring.py` (rubric scoring), `frontend/src/pages/`.
 
-### Backend
+## Tested
 
 ```bash
-python -m venv .venv && source .venv/bin/activate
-pip install -r backend/requirements.txt
-cp .env.example .env
-uvicorn backend.main:app --reload --port 8000
+pip install -r backend/requirements.txt pytest httpx ruff
+ruff check backend tests e2e
+pytest -q                                              # 19 tests
+python e2e/run_flow.py http://localhost:8000 e2e/out   # add the recruiter token as a third argument if set
 ```
 
-### Frontend
+The unit tests cover persistence, auth, candidate privacy, validation, upload limits, filename sanitising, scoring, an ffmpeg conversion of a real clip, and the transcription fallbacks (with fake clients). The browser test records a real clip with Chrome's fake camera, runs it through ffmpeg, answers by typing, edits a rubric, and checks the score changes.
 
-```bash
-cd frontend && npm install && npm run dev
-```
+## Known limits
 
-## Scoring and typed answers
-
-- Each candidate has a rubric: criteria with keywords and weights (a sensible default is used until you edit it). Results show per-criterion coverage, which keywords matched, and a 0-100 total.
-- Scores are keyword coverage. They show which terms an answer mentioned, not how good it was. Treat them as a screening aid.
-- Candidates without a camera or microphone can type answers instead. Recorded answers need a speech-to-text backend (see above).
-- `python e2e/run_flow.py` drives the whole flow in a real browser (create candidate, answer, edit rubric, view results). Start the API on :8000 and Vite on :5173 first.
-- Set `FRONTEND_URL` if the frontend is not on `http://localhost:5173`.
-
-### Speech to text
-
-Transcription needs one backend. Without it the interview still records, and the UI shows why no transcript came back.
-
-```bash
-pip install -r backend/requirements-stt.txt   # hosted Whisper via the openai package
-export OPENAI_API_KEY=...                      # or install openai-whisper for local transcription
-```
-
-The frontend calls `http://localhost:8000` by default. Set `VITE_API_URL` to point it elsewhere.
-
-## Quickstart
-
-1. Recruiter creates a candidate → receives token/link
-2. Candidate opens link → records answers per question
-3. Backend transcribes audio → stores in `backend/db.json` (created on first run, not tracked by git)
-4. Recruiter reviews results at `/api/results`
-
-## Environment variables
-
-```env
-GROQ_API_KEY=
-OPENAI_API_KEY=
-ASSEMBLYAI_API_KEY=
-```
-
-## Testing
-
-```bash
-pytest tests/ -v
-```
-
-## Roadmap
-
-- [ ] PostgreSQL + S3 media storage
-- [ ] Groq LLM rubric scoring in backend
-- [ ] Sanity CMS for rubrics
-- [ ] Docker Compose one-command deploy
+- **Speech to text was not run against a real Whisper model or the OpenAI API** in the environment this was built in (no keys, no model download). The code path is covered with fakes only; in the browser test the recording is saved and converted, and results show "no transcript".
+- Scoring is keyword coverage only (see above).
+- No candidate accounts, email sending, or per-recruiter users: one shared recruiter token.
+- Question text is templated from the role name; there is no custom question editor yet.
+- Media is stored on local disk, not object storage.
 
 ## Contributing
 
