@@ -4,7 +4,6 @@ on:
   push:
     branches: [main, master]
   pull_request:
-    branches: [main, master]
 
 jobs:
   backend:
@@ -12,28 +11,29 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-      - name: Install
-        run: |
-          python -m pip install --upgrade pip
-          pip install -r backend/requirements.txt pytest httpx ruff
-      - name: Ruff
-        run: ruff check backend/main.py tests/
-      - name: Pytest
-        run: pytest tests/ -v
+        with: { python-version: "3.12" }
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: pip install -r backend/requirements.txt pytest httpx ruff
+      - run: ruff check backend tests e2e
+      - run: pytest -q
 
-  frontend:
+  browser:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
       - uses: actions/setup-node@v4
-        with:
-          node-version: "20"
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-      - name: Install and build
+        with: { node-version: 22, cache: npm, cache-dependency-path: frontend/package-lock.json }
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: npm ci --no-audit --no-fund && npm run build
         working-directory: frontend
+      - run: pip install -r backend/requirements.txt playwright && playwright install --with-deps chromium
+      - name: End-to-end (recruiter auth on)
         run: |
-          npm ci
-          npm run build
+          RECRUITER_TOKEN=ci-token FRONTEND_URL=http://127.0.0.1:8000 uvicorn backend.main:app --port 8000 &
+          sleep 4
+          python e2e/run_flow.py http://127.0.0.1:8000 e2e/out ci-token
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: e2e-screenshots, path: e2e/out }
