@@ -71,6 +71,16 @@ def convert_webm_to_wav(src: Path, dst: Path):
         raise RuntimeError(proc.stderr.decode(errors="ignore")[:1000])
 
 
+_whisper_models: dict = {}
+
+
+def get_whisper_model(name: str = "small"):
+    """Load the local Whisper model once and reuse it; loading takes seconds per call."""
+    if name not in _whisper_models:
+        _whisper_models[name] = whisper.load_model(name)
+    return _whisper_models[name]
+
+
 # --- verbose transcription helper ---
 def transcribe_audio_verbose(path: Path):
     """
@@ -95,7 +105,7 @@ def transcribe_audio_verbose(path: Path):
     # 2) Local whisper
     if whisper is not None:
         try:
-            model = whisper.load_model("small")
+            model = get_whisper_model("small")
             result = model.transcribe(str(path))
             return (result.get("text") or "").strip(), None
         except Exception as e:

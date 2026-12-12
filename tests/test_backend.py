@@ -103,6 +103,28 @@ def test_transcribe_without_any_backend(tmp_path, monkeypatch) -> None:
     assert text == "" and "No transcription backend" in err
 
 
+def test_local_whisper_model_is_loaded_once(tmp_path, monkeypatch) -> None:
+    wav = tmp_path / "a.wav"
+    wav.write_bytes(b"RIFF")
+    loads = []
+
+    class Model:
+        def transcribe(self, path):
+            return {"text": " spoken words "}
+
+    def load_model(name):
+        loads.append(name)
+        return Model()
+
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.setattr(backend_main, "openai", None)
+    monkeypatch.setattr(backend_main, "whisper", SimpleNamespace(load_model=load_model))
+    monkeypatch.setattr(backend_main, "_whisper_models", {})
+    assert backend_main.transcribe_audio_verbose(wav) == ("spoken words", None)
+    assert backend_main.transcribe_audio_verbose(wav) == ("spoken words", None)
+    assert loads == ["small"]
+
+
 # --- scoring and typed answers ---------------------------------------------
 
 
