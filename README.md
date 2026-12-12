@@ -57,7 +57,7 @@ Code: `backend/main.py` (API, auth, transcription), `backend/db.py` (SQLite), `b
 ```bash
 pip install -r backend/requirements.txt pytest httpx ruff
 ruff check backend tests e2e
-pytest -q                                              # 19 tests
+pytest -q                                              # 20 tests
 python e2e/run_flow.py http://localhost:8000 e2e/out   # add the recruiter token as a third argument if set
 ```
 
@@ -65,7 +65,7 @@ The unit tests cover persistence, auth, candidate privacy, validation, upload li
 
 ## Known limits
 
-- **Speech to text was not run against a real Whisper model or the OpenAI API** in the environment this was built in (no keys, no model download). The code path is covered with fakes only; in the browser test the recording is saved and converted, and results show "no transcript".
+- **Transcription accuracy is not measured.** Spoken answers are transcribed with the OpenAI API (`whisper-1`) when `OPENAI_API_KEY` is set, otherwise with a local Whisper model (`pip install -r backend/requirements-stt.txt`, the model is loaded once and reused). The tests replace both with fakes, and the browser test records a clip, saves and converts it, and shows "no transcript" because no speech backend is installed there. So the recording, conversion, fallback and error reporting are tested, but no word-error rate is claimed.
 - Scoring is keyword coverage only (see above).
 - No candidate accounts, email sending, or per-recruiter users: one shared recruiter token.
 - Question text is templated from the role name; there is no custom question editor yet.
